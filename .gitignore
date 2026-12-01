@@ -1,0 +1,14 @@
+# Raw, row-level TDCJ data. Contains real people's records: never commit.
+data/
+
+# Local config (project ID, dataset names)
+.env
+
+# Python environment and caches
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+
+# macOS
+.DS_Store
