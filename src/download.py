@@ -2,8 +2,8 @@
 
 The snapshots are published on the Texas open data portal (data.texas.gov),
 which runs on Socrata. Each month is a separate dataset with its own short ID
-(e.g. "6nih-2xfd" for May 2026), so we look the IDs up with Socrata's catalog
-search instead of hardcoding them. TDCJ only keeps about six months online;
+(e.g. "6nih-2xfd" for May 2026), so the IDs are looked up with Socrata's
+catalog search instead of hardcoded. TDCJ only keeps about six months online;
 older IDs return 404.
 """
 
@@ -28,7 +28,7 @@ SEARCH_TERM = "High Value Dataset"
 # Example match: "High Value Dataset: May 2026" -> ("May", "2026")
 SNAPSHOT_NAME_PATTERN = re.compile(r"^High Value Dataset: ([A-Za-z]+) (\d{4})$")
 
-# Identify ourselves politely to the API without personal details.
+# Identify this client to the API without personal details.
 REQUEST_HEADERS = {"User-Agent": "tx-incarceration-ingest"}
 REQUEST_TIMEOUT_SECONDS = 30
 DOWNLOAD_TIMEOUT_SECONDS = 120  # a 50,000-row page takes longer than a search
@@ -37,10 +37,10 @@ DOWNLOAD_TIMEOUT_SECONDS = 120  # a 50,000-row page takes longer than a search
 METADATA_URL_TEMPLATE = "https://data.texas.gov/api/views/{dataset_id}.json"
 ROWS_URL_TEMPLATE = "https://data.texas.gov/resource/{dataset_id}.csv"
 
-# Privacy rule (CLAUDE.md): people's names never leave the portal.
+# Privacy: people's names are never requested from the portal.
 EXCLUDED_COLUMNS = frozenset({"name"})
 
-# The API returns 1,000 rows per request by default, so we page through.
+# The API returns 1,000 rows per request by default, so rows are paged.
 PAGE_SIZE = 50_000
 PAUSE_BETWEEN_PAGES_SECONDS = 1  # be polite to a free public API
 
@@ -61,8 +61,8 @@ class SnapshotDataset:
 def find_snapshot_datasets() -> list[SnapshotDataset]:
     """Search the portal catalog and return the monthly snapshots, oldest first.
 
-    Raises ValueError if two datasets claim the same month, because we'd need
-    to look at that by hand rather than silently pick one.
+    Raises ValueError if two datasets claim the same month: that needs a
+    person to check by hand, rather than the code silently picking one.
     """
     response = requests.get(
         CATALOG_URL,
@@ -134,8 +134,8 @@ def get_row_count(dataset_id: str) -> int:
 def download_snapshot(snapshot: SnapshotDataset) -> Path:
     """Download one monthly snapshot, without excluded columns, to a local CSV.
 
-    Returns the path of the CSV. If the file already exists, it is kept as is
-    (we keep every snapshot on purpose; see DECISIONS.md D005).
+    Returns the path of the CSV. If the file already exists, it is kept as is:
+    every snapshot is kept on purpose, because the portal deletes old months.
     """
     output_path = DATA_DIR / f"{snapshot.snapshot_month:%Y-%m}.csv"
     if output_path.exists():
