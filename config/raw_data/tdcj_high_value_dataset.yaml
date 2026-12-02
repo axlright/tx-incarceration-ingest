@@ -1,0 +1,156 @@
+# Raw data config for the TDCJ "High Value Dataset" monthly snapshots.
+#
+# Modeled on Recidiviz's raw data YAML format (pulse-data,
+# recidiviz/ingest/direct/raw_data/yaml_schema/schema.json).
+#
+# Column names and types come from the public dataset metadata on
+# data.texas.gov. This file contains no row-level data. The source's `name`
+# column is never downloaded, so it is not listed here.
+file_tag: tdcj_high_value_dataset
+file_description: |-
+  Monthly snapshot of every person in Texas Department of Criminal Justice
+  (TDCJ) custody, published on the Texas open data portal (data.texas.gov) as
+  "High Value Dataset: <Month> <Year>". Each month is a separate dataset. A row
+  describes a person and one of their current offenses/sentences (working
+  assumption, not yet verified against the data), as of the snapshot month. 
+  The portal keeps roughly the six most recent months.
+data_classification: source
+update_cadence: MONTHLY
+# Each file is a complete picture of the current population, not a list of
+# changes since the previous file.
+export_lookback_window: FULL_HISTORICAL_LOOKBACK
+# Working assumption, not yet verified against the data.
+primary_key_cols:
+  - sid_number
+columns:
+  - name: sid_number
+    description: |-
+      State Identification Number. Assigned at a person's first arrest in
+      Texas and kept across every later incarceration. 8 digits, with
+      leading zeros.
+    is_pii: True
+    field_type: person_external_id
+    external_id_type: US_TX_SID
+    is_primary_for_external_id_type: True
+  - name: tdcj_number
+    description: |-
+      TDCJ number for the person's current incarceration. A person who is
+      released and later re-incarcerated receives a new number. 8 digits,
+      with leading zeros.
+    is_pii: True
+    field_type: person_external_id
+    external_id_type: US_TX_TDCJ_NUMBER
+    is_primary_for_external_id_type: True
+  - name: current_facility
+    description: |-
+      Name of the TDCJ unit where the person is currently housed. Values do
+      not exactly match the names in TDCJ's public unit directory.
+  - name: gender
+    description: The person's gender as recorded by TDCJ.
+    known_values:
+      - value: M
+        description: Male
+      - value: F
+        description: Female
+  - name: race
+    description: The person's race as recorded by TDCJ.
+    known_values:
+      - value: W
+        description: White
+      - value: H
+        description: Hispanic
+      - value: B
+        description: Black
+      - value: I
+        description: American Indian
+      - value: A
+        description: Asian or Pacific Islander
+      - value: O
+        description: Other (meaning not documented by the source)
+      - value: U
+        description: Unknown
+  - name: age
+    description: The person's age in years as of the snapshot.
+    field_type: integer
+  - name: projected_release
+    description: |-
+      Projected release date. Far-future placeholder dates (like 5555-01-01)
+      appear for very long or life sentences.
+    field_type: datetime
+    datetime_sql_parsers:
+      # Format: 2026-06-01T00:00:00.000. SAFE. turns any malformed string into
+      # NULL; empty values are already NULL. Placeholder dates such as
+      # 5555-01-01 are valid dates and are NOT nulled by this parser.
+      - "SAFE.PARSE_DATETIME('%Y-%m-%dT%H:%M:%E3S', {col_name})"
+  - name: maximum_sentence_date
+    description: |-
+      Date the person's maximum sentence ends. Far-future placeholder dates
+      (e.g. 5555-01-01) appear for very long or life sentences.
+    field_type: datetime
+    datetime_sql_parsers:
+      # Same format and SAFE. behavior as projected_release.
+      - "SAFE.PARSE_DATETIME('%Y-%m-%dT%H:%M:%E3S', {col_name})"
+  - name: parole_eligibility_date
+    description: |-
+      Date the person becomes eligible for parole. Empty for some very long or
+      life sentences.
+    field_type: datetime
+    datetime_sql_parsers:
+      # Same format and SAFE. behavior as projected_release.
+      - "SAFE.PARSE_DATETIME('%Y-%m-%dT%H:%M:%E3S', {col_name})"
+  - name: case_number
+    description: |-
+      Court case number for the offense. Formats vary: some are all digits,
+      others include letters and dashes.
+    is_pii: True
+  - name: county
+    description: |-
+      Texas county associated with the case, believed to be the county of
+      conviction (not documented by the source).
+  - name: offense_code
+    description: Code for the offense. Stored as text because it is a code, not a quantity.
+  - name: tdcj_offense
+    description: |-
+      Free-text description of the offense, in capital letters. There is no
+      one-to-one mapping between this text and offense_code.
+  - name: sentence_date
+    description: Date the person was sentenced for the offense.
+    field_type: datetime
+    datetime_sql_parsers:
+      # Same format and SAFE. behavior as projected_release.
+      - "SAFE.PARSE_DATETIME('%Y-%m-%dT%H:%M:%E3S', {col_name})"
+  - name: offense_date
+    description: Date the offense was committed.
+    field_type: datetime
+    datetime_sql_parsers:
+      # Same format and SAFE. behavior as projected_release.
+      - "SAFE.PARSE_DATETIME('%Y-%m-%dT%H:%M:%E3S', {col_name})"
+  - name: sentence_years
+    description: |-
+      Length of the sentence in years. Usually a number (whole or decimal),
+      but sometimes one of the text values below.
+    known_values:
+      - value: Life
+        description: Life sentence
+      - value: Capital Life
+        description: Life sentence for a capital offense
+      - value: LWOP
+        description: Life without parole
+      - value: Death
+        description: Death sentence
+  - name: last_parole_decision
+    description: |-
+      Free text describing the most recent parole decision, such as
+      "Approved on <date>", "Denied on <date>", or "None".
+  - name: next_parole_review_date
+    description: |-
+      Free text for the next parole review. Mixes dates, month/year values
+      (e.g. 04/2027), and phrases such as "N/A" and
+      "Unavailable at this time."
+  - name: parole_review_status
+    description: Whether the person is currently in the parole review process.
+    known_values:
+      - value: IN PAROLE REVIEW PROCESS
+        description: Currently in the parole review process
+      - value: NOT IN REVIEW PROCESS
+        description: Not currently in the parole review process
