@@ -3,7 +3,7 @@ Outputs a total count of disappeared and new people for each file_id using self-
 */
 
 WITH
-  new_people AS (
+  new_per_month AS (
     SELECT
       this_month.file_id,
       CASE
@@ -16,7 +16,7 @@ WITH
           )
           THEN COUNT(*)
         ELSE NULL
-        END AS total_new
+        END AS new_people
     FROM
       `tx-incarceration-ingest.us_tx_raw_data.tdcj_high_value_dataset`
         AS this_month
@@ -33,7 +33,7 @@ WITH
       this_month.file_id,
       this_month.update_datetime
   ),
-  disappeared_people AS (
+  disappeared_per_month AS (
     SELECT
       this_month.file_id,
       CASE
@@ -46,7 +46,7 @@ WITH
           )
           THEN COUNT(*)
         ELSE NULL
-        END AS total_disappeared
+        END AS disappeared_people
     FROM
       `tx-incarceration-ingest.us_tx_raw_data.tdcj_high_value_dataset`
         AS this_month
@@ -64,20 +64,20 @@ WITH
       this_month.update_datetime
   )
 SELECT
-  np.file_id,
-  np.total_new,
-  dp.total_disappeared
+  new_per_month.file_id,
+  new_per_month.new_people,
+  disappeared_per_month.disappeared_people
 FROM
-  new_people AS np
+  new_per_month
 INNER JOIN
-  disappeared_people AS dp
-  ON np.file_id = dp.file_id
+  disappeared_per_month
+  ON new_per_month.file_id = disappeared_per_month.file_id
 ORDER BY
-  np.file_id;
+  new_per_month.file_id;
 
 /*
-Outputs
-Row	file_id	total_new	total_disappeared
+Output results:
+Row	file_id	new_people	disappeared_people
 1	202605	null	5110
 2	202606	5471	5147
 3	202607	5548	4578

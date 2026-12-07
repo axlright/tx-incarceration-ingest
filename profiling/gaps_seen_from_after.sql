@@ -1,5 +1,5 @@
 /*
-Outputs a count of rows of sid_numbers that were skipped in one or more previous months.
+Outputs a count of gaps, seen from the row after each gap: a person whose previous appearance is more than one month earlier (missing from one or more previous snapshots, then back). Matches gaps_seen_from_before.sql, since each gap has one row on each side.
 */
 
 WITH
@@ -24,14 +24,14 @@ WITH
       `tx-incarceration-ingest.us_tx_raw_data.tdcj_high_value_dataset`
   )
 SELECT
-  COUNT(*) AS count_skipped_previous
+  COUNT(*) AS gaps
 FROM
   lag_lead
 WHERE
     lag_update_datetime < DATETIME_SUB(update_datetime, INTERVAL 1 MONTH);
 
 /*
-Outputs:
-Row	count_skipped_previous
+Output results:
+Row	gaps
 1	1011
 */

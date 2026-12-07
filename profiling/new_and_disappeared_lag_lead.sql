@@ -27,13 +27,13 @@ SELECT
         THEN
             COUNTIF(update_datetime IS DISTINCT FROM DATETIME_ADD(lag_update_datetime, INTERVAL 1 MONTH))
         ELSE NULL
-    END AS total_new,
+    END AS new_people,
     CASE
         WHEN update_datetime <> max_update_datetime
         THEN
             COUNTIF(update_datetime IS DISTINCT FROM DATETIME_SUB(lead_update_datetime, INTERVAL 1 MONTH))
         ELSE NULL
-    END AS total_disappeared
+    END AS disappeared_people
 FROM
     lag_lead
 GROUP BY
@@ -45,8 +45,8 @@ ORDER BY
     file_id;
 
 /*
-Outputs
-Row	file_id	total_new	total_disappeared
+Output results:
+Row	file_id	new_people	disappeared_people
 1	202605	null	5110
 2	202606	5471	5147
 3	202607	5548	4578

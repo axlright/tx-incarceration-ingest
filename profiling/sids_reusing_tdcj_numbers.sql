@@ -19,32 +19,32 @@ WITH
     FROM
       `tx-incarceration-ingest.us_tx_raw_data.tdcj_high_value_dataset`
   ),
-  updated_tdcj_numbers AS (
+  tdcj_number_changes AS (
     SELECT
       *,
-      tdcj_number IS DISTINCT FROM lag_tdcj_number AS updated_tdcj_number
+      tdcj_number IS DISTINCT FROM lag_tdcj_number AS tdcj_number_changed
     FROM
       lag
   ),
-  tdcj_updates_with_existing_tdcj_number AS (
+  sids_reusing_tdcj_numbers AS (
     SELECT
       sid_number,
       COUNT(DISTINCT tdcj_number) AS distinct_tdcj_numbers,
-      COUNTIF(updated_tdcj_number) AS tdcj_number_updates
+      COUNTIF(tdcj_number_changed) AS times_tdcj_number_changed
     FROM
-      updated_tdcj_numbers
+      tdcj_number_changes
     GROUP BY
       sid_number
     HAVING
-      COUNTIF(updated_tdcj_number) > COUNT(DISTINCT tdcj_number)
+      COUNTIF(tdcj_number_changed) > COUNT(DISTINCT tdcj_number)
   )
 SELECT
-  COUNT(*) AS count_tdcj_updates_with_existing_tdcj_number
+  COUNT(*) AS sids
 FROM
-  tdcj_updates_with_existing_tdcj_number;
+  sids_reusing_tdcj_numbers;
 
 /*
-Outputs:
-Row	count_tdcj_updates_with_existing_tdcj_number
+Output results:
+Row	sids
 1	5
 */

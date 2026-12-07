@@ -4,7 +4,7 @@ Find the number of rows in each file_id, should line up with number of rows uplo
 
 SELECT
     file_id,
-    COUNT(*) AS count_rows_per_file_id
+    COUNT(*) AS number_rows
 FROM
     `tx-incarceration-ingest.us_tx_raw_data.tdcj_high_value_dataset`
 GROUP BY file_id
@@ -12,7 +12,7 @@ ORDER BY file_id;
 
 /*
 Output results:
-Row	file_id	count_rows_per_file_id
+Row	file_id	number_rows
 1	202605	143018
 2	202606	143379
 3	202607	143780
