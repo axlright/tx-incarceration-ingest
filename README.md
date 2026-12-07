@@ -21,7 +21,7 @@ Python, SQL and BigQuery.
 | Raw data config | [`config/raw_data/tdcj_high_value_dataset.yaml`](config/raw_data/tdcj_high_value_dataset.yaml) describes the source: columns, types, PII flags, primary key, known values, update cadence | Done |
 | Download | [`src/download.py`](src/download.py) finds the monthly snapshots through the portal's catalog API and downloads them, never requesting the `name` column | Done |
 | Load | [`src/load_raw.py`](src/load_raw.py) appends every snapshot to one BigQuery raw table, tagged with `file_id` and `update_datetime` so history is never overwritten | Done |
-| Profiling | [`profiling/`](profiling/) holds the SQL used to test assumptions about the data before building views | Done for incarceration periods |
+| Profiling | [`profiling/`](profiling/) holds the SQL used to discover and test assumptions about the data before building views | Done for incarceration periods |
 | Ingest views | `person` and `incarceration_period` views in BigQuery | In progress: design decided, SQL next |
 | Validation | Compare derived monthly releases with TDCJ's published releases dataset | Planned |
 | Tests | Fake fixture rows and expected outputs for each view, run with pytest | Planned |
@@ -86,7 +86,9 @@ Shaped like Recidiviz's `StateIncarcerationPeriod`, one row per period:
 
 - A new period starts whenever a person's `tdcj_number` or facility differs from their
   previous snapshot (a gaps-and-islands query: a running count of changes per person
-  numbers the periods). Gaps with the same number and facility don't split a period.
+  numbers the periods). A person missing from one or more snapshots stays in the same
+  period if they come back with the same `tdcj_number` and facility; the period runs
+  through the missing months.
 - `admission_date` is the first month seen and `end_date_exclusive` is the first month
   missing. Monthly snapshots bound both dates only to a month.
 - People already present in the first snapshot have an unknown admission date (NULL), and

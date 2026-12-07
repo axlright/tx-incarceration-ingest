@@ -26,7 +26,7 @@ question.
 | [`race_values.sql`](race_values.sql) | What values does `race` take? | W, H, B, I, A, O, U |
 | [`sentence_years_text_values.sql`](sentence_years_text_values.sql) | Which `sentence_years` values aren't numbers? | Life, Capital Life, LWOP, Death |
 
-All three match the known values in the raw data config.
+All three match the known values in the raw data config, derived from initial discovery on an individual month's `file_id`.
 
 ## 3. Can admissions and releases be inferred from snapshots?
 
