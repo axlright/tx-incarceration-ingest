@@ -1,0 +1,136 @@
+# tx-incarceration-ingest
+
+A small state data ingest pipeline for Texas prison data, modeled on the stages of
+[Recidiviz's pulse-data](https://github.com/Recidiviz/pulse-data) ingest pipeline:
+raw data configs, raw tables that keep every file received, ingest views and external
+validation.
+
+The source is the Texas Department of Criminal Justice (TDCJ) "High Value Dataset", a
+monthly snapshot of everyone in TDCJ custody published on the Texas open data portal
+([data.texas.gov](https://data.texas.gov)). Each snapshot says who is in prison that month,
+but not who was admitted or released. The goal of the pipeline is to rebuild
+incarceration periods (admission, release, facility) from those snapshots, and to check
+the result against TDCJ's own published release counts.
+
+Python, SQL and BigQuery.
+
+## Status
+
+| Stage | What it does | Status |
+|---|---|---|
+| Raw data config | [`config/raw_data/tdcj_high_value_dataset.yaml`](config/raw_data/tdcj_high_value_dataset.yaml) describes the source: columns, types, PII flags, primary key, known values, update cadence | Done |
+| Download | [`src/download.py`](src/download.py) finds the monthly snapshots through the portal's catalog API and downloads them, never requesting the `name` column | Done |
+| Load | [`src/load_raw.py`](src/load_raw.py) appends every snapshot to one BigQuery raw table, tagged with `file_id` and `update_datetime` so history is never overwritten | Done |
+| Profiling | [`profiling/`](profiling/) holds the SQL used to test assumptions about the data before building views | Done for incarceration periods |
+| Ingest views | `person` and `incarceration_period` views in BigQuery | In progress: design decided, SQL next |
+| Validation | Compare derived monthly releases with TDCJ's published releases dataset | Planned |
+| Tests | Fake fixture rows and expected outputs for each view, run with pytest | Planned |
+
+Six snapshots are loaded (May–October 2026), about 143,000–145,000 people each.
+
+## What the profiling found
+
+All results are aggregate counts across the six snapshots.
+
+**`sid_number` is the primary key.** It is unique and never NULL in every snapshot
+([`duplicate_sids_per_file_id.sql`](profiling/duplicate_sids_per_file_id.sql)), so
+each row is one person, and the offense columns describe a single offense per person.
+
+**Admissions and releases can be inferred, and they balance.** Comparing each snapshot with
+the one before and after gives people who appear (new) and people who disappear. Two
+independent methods, a self-join and `LAG`/`LEAD` window functions, give identical results
+([`new_and_disappeared_self_join.sql`](profiling/new_and_disappeared_self_join.sql),
+[`new_and_disappeared_lag_lead.sql`](profiling/new_and_disappeared_lag_lead.sql)):
+
+| Snapshot | New since last month | Gone by next month |
+|---|---|---|
+| 2026-05 | (no earlier snapshot) | 5,110 |
+| 2026-06 | 5,471 | 5,147 |
+| 2026-07 | 5,548 | 4,578 |
+| 2026-08 | 5,264 | 5,027 |
+| 2026-09 | 5,165 | 5,116 |
+| 2026-10 | 4,866 | (no later snapshot) |
+
+For every month, previous total + new − gone = current total, which checks both queries
+against row counts they didn't produce.
+
+**People leave and come back.** 1,011 times, a person is missing from one or more snapshots
+and then reappears ([`gaps_seen_from_after.sql`](profiling/gaps_seen_from_after.sql)).
+Whether that is one incarceration or two is answered by `tdcj_number`, which TDCJ assigns
+anew for each incarceration
+([`tdcj_number_changes_across_gaps.sql`](profiling/tdcj_number_changes_across_gaps.sql)):
+
+| Months since last seen | Same `tdcj_number` | New `tdcj_number` |
+|---|---|---|
+| 2 | 574 | 25 |
+| 3 | 196 | 53 |
+| 4 | 76 | 39 |
+| 5 | 26 | 22 |
+
+Short gaps almost always keep the same number (a temporary absence, or a record missing
+from one snapshot). Longer gaps increasingly mean a new incarceration.
+
+**`tdcj_number` alone can't identify a period.** 4 numbers belong to more than one person
+([`tdcj_numbers_with_multiple_sids.sql`](profiling/tdcj_numbers_with_multiple_sids.sql)),
+and 5 people return to a number they had earlier, A → B → A
+([`sids_reusing_tdcj_numbers.sql`](profiling/sids_reusing_tdcj_numbers.sql)).
+Grouping by `(sid_number, tdcj_number)` would merge those into overlapping periods.
+
+**Some "stable" attributes change.** 4 people have more than one recorded gender across
+snapshots and 47 have more than one race, so the `person` view needs an explicit rule for
+conflicts.
+
+## Planned design for `incarceration_period`
+
+Shaped like Recidiviz's `StateIncarcerationPeriod`, one row per period:
+
+- A new period starts whenever a person's `tdcj_number` or facility differs from their
+  previous snapshot (a gaps-and-islands query: a running count of changes per person
+  numbers the periods). Gaps with the same number and facility don't split a period.
+- `admission_date` is the first month seen and `end_date_exclusive` is the first month
+  missing. Monthly snapshots bound both dates only to a month.
+- People already present in the first snapshot have an unknown admission date (NULL), and
+  periods still open in the last snapshot have a NULL `end_date_exclusive`.
+- Every view outputs `state_code = 'US_TX'`.
+
+## Data and privacy
+
+The data is public, but it describes real people, so the pipeline treats it as sensitive:
+
+- People's names are never downloaded. The download requests every column except `name`.
+- Row-level data stays out of the repository. `data/` is gitignored, and committed results
+  are aggregate counts only.
+- Identifier columns (`sid_number`, `tdcj_number`, `case_number`) are marked as PII in the
+  raw data config.
+- Test fixtures will use fake, hand-made rows, never rows copied from the real data.
+
+## Running it
+
+Requires Python 3.12, [uv](https://docs.astral.sh/uv/) and a Google Cloud project with
+BigQuery.
+
+```sh
+uv sync
+cp .env.example .env              # then set your project ID and dataset names
+gcloud auth application-default login
+
+uv run python src/download.py             # list the snapshots on the portal
+uv run python src/download.py all         # download them to data/
+uv run --env-file .env python src/load_raw.py
+```
+
+The portal keeps only about the six most recent months, so downloaded snapshots are kept
+locally as well as in BigQuery. The profiling queries are written for the BigQuery console
+and reference this project's own table names.
+
+## Layout
+
+```
+config/raw_data/   raw data config (YAML) for each source file
+src/download.py    find and download snapshots from data.texas.gov
+src/load_raw.py    load snapshots into the BigQuery raw table
+profiling/         SQL used to profile the raw data, with results in comments
+src/ingest_views/  ingest views (in progress)
+src/validation/    external accuracy checks (planned)
+tests/             fixtures and expected outputs (planned)
+```
