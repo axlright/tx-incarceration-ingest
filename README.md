@@ -22,9 +22,9 @@ Python, SQL and BigQuery.
 | Download | [`src/download.py`](src/download.py) finds the monthly snapshots through the portal's catalog API and downloads them, never requesting the `name` column | Done |
 | Load | [`src/load_raw.py`](src/load_raw.py) appends every snapshot to one BigQuery raw table, tagged with `file_id` and `update_datetime` so history is never overwritten | Done |
 | Profiling | [`profiling/`](profiling/) holds the SQL used to discover and test assumptions about the data before building views | Done for incarceration periods |
-| Ingest views | `person` and `incarceration_period` views in BigQuery | In progress: design decided, SQL next |
+| Ingest views | `person` and `incarceration_period` views in BigQuery | In progress: design decided, incarceration_period built, tested and checked against the real data; person next |
 | Validation | Compare derived monthly releases with TDCJ's published releases dataset | Planned |
-| Tests | Fake fixture rows and expected outputs for each view, run with pytest | Planned |
+| Tests | Fake fixture rows and expected outputs for each view, run with pytest | Done for `incarceration_period` |
 
 Six snapshots are loaded (May–October 2026), about 143,000–145,000 people each.
 
@@ -80,7 +80,7 @@ Grouping by `(sid_number, tdcj_number)` would merge those into overlapping perio
 snapshots and 47 have more than one race, so the `person` view needs an explicit rule for
 conflicts.
 
-## Planned design for `incarceration_period`
+## Design for `incarceration_period`
 
 Shaped like Recidiviz's `StateIncarcerationPeriod`, one row per period:
 
@@ -89,11 +89,46 @@ Shaped like Recidiviz's `StateIncarcerationPeriod`, one row per period:
   numbers the periods). A person missing from one or more snapshots stays in the same
   period if they come back with the same `tdcj_number` and facility; the period runs
   through the missing months.
-- `admission_date` is the first month seen and `end_date_exclusive` is the first month
-  missing. Monthly snapshots bound both dates only to a month.
+- `admission_date` is the first month seen. `end_date_exclusive` is the first month the
+  person is no longer in the period: the month after they were last seen or, after a
+  transfer, the month the next period starts, even across a gap. Monthly snapshots bound
+  both dates only to a month.
 - People already present in the first snapshot have an unknown admission date (NULL), and
   periods still open in the last snapshot have a NULL `end_date_exclusive`.
+- `admission_reason` and `release_reason` tell transfers apart from real admissions and releases.
 - Every view outputs `state_code = 'US_TX'`.
+
+## Checks of `incarceration_period` against the real data
+
+The view produces 229,369 periods for 168,321 people. Each period's admission and release
+reason was counted by the situation that produced it:
+
+| Reason | Situation | Periods |
+|---|---|---|
+| Admission `EXTERNAL_UNKNOWN` | already present in the first snapshot | 143,018 |
+| Admission `NEW_ADMISSION` | first time seen | 25,303 |
+| Admission `NEW_ADMISSION` | new `tdcj_number` | 633 |
+| Admission `TRANSFER` | same `tdcj_number`, new facility | 60,415 |
+| Release NULL (open) | still present in the last snapshot | 144,354 |
+| Release `EXTERNAL_UNKNOWN` | never seen again | 23,967 |
+| Release `EXTERNAL_UNKNOWN` | next seen with a new `tdcj_number` | 633 |
+| Release `TRANSFER` | same `tdcj_number`, new facility | 60,415 |
+
+The counts check each other:
+
+- Every period matched one of the situations; none was left without a reason.
+- Transfers (60,415) and new-number changes (633) match on both sides, because each one
+  ends one period and starts the next.
+- 143,018 + 25,303 = 144,354 + 23,967 = 168,321 people: each person is first seen once and
+  last seen once.
+- 143,018 and 144,354 equal the populations of the first and last snapshots.
+
+Comparing each period with the same person's previous period:
+
+- 0 periods start before the previous one ends (no overlaps).
+- 0 periods follow a period that is still open.
+- 0 transfers leave a gap: after a transfer, `admission_date` always equals the previous
+  period's `end_date_exclusive`.
 
 ## Data and privacy
 
@@ -104,7 +139,7 @@ The data is public, but it describes real people, so the pipeline treats it as s
   are aggregate counts only.
 - Identifier columns (`sid_number`, `tdcj_number`, `case_number`) are marked as PII in the
   raw data config.
-- Test fixtures will use fake, hand-made rows, never rows copied from the real data.
+- Test fixtures use fake, hand-made rows, never rows copied from the real data.
 
 ## Running it
 
@@ -119,6 +154,8 @@ gcloud auth application-default login
 uv run python src/download.py             # list the snapshots on the portal
 uv run python src/download.py all         # download them to data/
 uv run --env-file .env python src/load_raw.py
+uv run --env-file .env python src/ingest_views/view_incarceration_period.py  # create the view
+uv run --env-file .env pytest     # run the tests on fake rows
 ```
 
 The portal keeps only about the six most recent months, so downloaded snapshots are kept
@@ -134,5 +171,5 @@ src/load_raw.py    load snapshots into the BigQuery raw table
 profiling/         SQL used to profile the raw data, with results in comments
 src/ingest_views/  ingest views (in progress)
 src/validation/    external accuracy checks (planned)
-tests/             fixtures and expected outputs (planned)
+tests/             fixtures and expected outputs
 ```
