@@ -9,11 +9,11 @@ FROM
 /*
 Output results:
 Row	race
-1	B
-2	U
-3	I
-4	W
+1	U
+2	W
+3	B
+4	I
 5	H
-6	A
-7	O
+6	O
+7	A
 */

@@ -4,8 +4,8 @@ SQL used to test assumptions about the raw TDCJ snapshot table before building i
 views. Each file states the question in its header comment and records its output at the
 bottom. Every result is an aggregate count.
 
-The queries run in the BigQuery console against the raw table, which holds all six
-monthly snapshots (2026-05 to 2026-10) stacked, one `file_id` per month.
+The queries run in the BigQuery console against the raw table, which holds all seven
+monthly snapshots (2026-05 to 2026-11) stacked, one `file_id` per month.
 
 They are listed in the order the questions were investigated: each answer shaped the next
 question.

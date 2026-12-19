@@ -10,8 +10,8 @@ WHERE NOT REGEXP_CONTAINS(sentence_years, r'^[+-]?(\d+(\.\d*)?|\.\d+)$');
 /*
 Output results:
 Row	sentence_years
-1	Death
-2	Life
-3	LWOP
-4	Capital Life
+1	LWOP
+2	Capital Life
+3	Death
+4	Life
 */

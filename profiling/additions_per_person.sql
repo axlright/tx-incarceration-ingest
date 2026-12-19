@@ -42,16 +42,16 @@ ORDER BY
 /*
 Outputs:
 Row	times_added	people
-1	1	26001
-2	2	155
+1	1	30184
+2	2	254
 3	3	1
 
-Total number of additions is 26,314
-(26001 * 1) = 26,001
-+ (155 * 2 ) = 310
+Total number of additions is 30,695
+(30184 * 1) = 30,184
++ (254 * 2 ) = 508
 + (1 * 3) = 3
-= 26,314
+= 30,695
 
-Total number of distinct people added is 26,157
-26,001 + 155 + 1 = 26,157
+Total number of distinct people added is 30,439
+30,184 + 254 + 1 = 30,439
 */

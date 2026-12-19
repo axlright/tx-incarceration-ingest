@@ -21,5 +21,5 @@ FROM
 /*
 Output results:
 Row	tdcj_numbers
-1	4
+1	7
 */

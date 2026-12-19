@@ -26,11 +26,11 @@ Python, SQL and BigQuery.
 | Validation | Compare derived monthly releases with TDCJ's published releases dataset | Planned |
 | Tests | Fake fixture rows and expected outputs for each view, run with pytest | Done for `incarceration_period` |
 
-Six snapshots are loaded (May–October 2026), about 143,000–145,000 people each.
+Seven snapshots are loaded (May - November 2026), about 143,000–145,000 people each.
 
 ## What the profiling found
 
-All results are aggregate counts across the six snapshots.
+All results are aggregate counts across the seven snapshots.
 
 **`sid_number` is the primary key.** It is unique and never NULL in every snapshot
 ([`duplicate_sids_per_file_id.sql`](profiling/duplicate_sids_per_file_id.sql)), so
@@ -49,12 +49,13 @@ independent methods, a self-join and `LAG`/`LEAD` window functions, give identic
 | 2026-07 | 5,548 | 4,578 |
 | 2026-08 | 5,264 | 5,027 |
 | 2026-09 | 5,165 | 5,116 |
-| 2026-10 | 4,866 | (no later snapshot) |
+| 2026-10 | 4,866 | 4,283 |
+| 2026-11 | 4,381 | (no later snapshot) |
 
 For every month, previous total + new − gone = current total, which checks both queries
 against row counts they didn't produce.
 
-**People leave and come back.** 1,011 times, a person is missing from one or more snapshots
+**People leave and come back.** 1,368 times, a person is missing from one or more snapshots
 and then reappears ([`gaps_seen_from_after.sql`](profiling/gaps_seen_from_after.sql)).
 Whether that is one incarceration or two is answered by `tdcj_number`, which TDCJ assigns
 anew for each incarceration
@@ -62,22 +63,23 @@ anew for each incarceration
 
 | Months since last seen | Same `tdcj_number` | New `tdcj_number` |
 |---|---|---|
-| 2 | 574 | 25 |
-| 3 | 196 | 53 |
-| 4 | 76 | 39 |
-| 5 | 26 | 22 |
+| 2 | 681 | 31 |
+| 3 | 273 | 70 |
+| 4 | 113 | 65 |
+| 5 | 48 | 44 |
+| 6 | 19 | 24 |
 
 Short gaps almost always keep the same number (a temporary absence, or a record missing
 from one snapshot). Longer gaps increasingly mean a new incarceration.
 
-**`tdcj_number` alone can't identify a period.** 4 numbers belong to more than one person
+**`tdcj_number` alone can't identify a period.** 7 numbers belong to more than one person
 ([`tdcj_numbers_with_multiple_sids.sql`](profiling/tdcj_numbers_with_multiple_sids.sql)),
-and 5 people return to a number they had earlier, A → B → A
+and 9 people return to a number they had earlier, A → B → A
 ([`sids_reusing_tdcj_numbers.sql`](profiling/sids_reusing_tdcj_numbers.sql)).
 Grouping by `(sid_number, tdcj_number)` would merge those into overlapping periods.
 
 **Some "stable" attributes change.** 4 people have more than one recorded gender across
-snapshots and 47 have more than one race, so the `person` view needs an explicit rule for
+snapshots and 58 have more than one race, so the `person` view needs an explicit rule for
 conflicts.
 
 ## Design for `incarceration_period`
@@ -100,28 +102,28 @@ Shaped like Recidiviz's `StateIncarcerationPeriod`, one row per period:
 
 ## Checks of `incarceration_period` against the real data
 
-The view produces 229,369 periods for 168,321 people. Each period's admission and release
+The view produces 243,888 periods for 172,345 people. Each period's admission and release
 reason was counted by the situation that produced it:
 
 | Reason | Situation | Periods |
 |---|---|---|
 | Admission `EXTERNAL_UNKNOWN` | already present in the first snapshot | 143,018 |
-| Admission `NEW_ADMISSION` | first time seen | 25,303 |
-| Admission `NEW_ADMISSION` | new `tdcj_number` | 633 |
-| Admission `TRANSFER` | same `tdcj_number`, new facility | 60,415 |
-| Release NULL (open) | still present in the last snapshot | 144,354 |
-| Release `EXTERNAL_UNKNOWN` | never seen again | 23,967 |
-| Release `EXTERNAL_UNKNOWN` | next seen with a new `tdcj_number` | 633 |
-| Release `TRANSFER` | same `tdcj_number`, new facility | 60,415 |
+| Admission `NEW_ADMISSION` | first time seen | 29,327 |
+| Admission `NEW_ADMISSION` | new `tdcj_number` | 812 |
+| Admission `TRANSFER` | same `tdcj_number`, new facility | 70,731 |
+| Release NULL (open) | still present in the last snapshot | 144,452 |
+| Release `EXTERNAL_UNKNOWN` | never seen again | 27,893 |
+| Release `EXTERNAL_UNKNOWN` | next seen with a new `tdcj_number` | 812 |
+| Release `TRANSFER` | same `tdcj_number`, new facility | 70,731 |
 
 The counts check each other:
 
 - Every period matched one of the situations; none was left without a reason.
-- Transfers (60,415) and new-number changes (633) match on both sides, because each one
+- Transfers (70,731) and new-number changes (812) match on both sides, because each one
   ends one period and starts the next.
-- 143,018 + 25,303 = 144,354 + 23,967 = 168,321 people: each person is first seen once and
-  last seen once.
-- 143,018 and 144,354 equal the populations of the first and last snapshots.
+- 143,018 and 144,452 are the populations of the first and last snapshots.
+- 143,018 + 29,327 = 144,452 + 27,893 = 172,345, the number of distinct people: each
+  person is first seen once and last seen once.
 
 Comparing each period with the same person's previous period:
 

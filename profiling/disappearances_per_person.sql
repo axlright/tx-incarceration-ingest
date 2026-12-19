@@ -42,14 +42,14 @@ ORDER BY
 /*
 Outputs:
 Row	times_disappeared	people
-1	1	24678
-2	2	150
+1	1	28835
+2	2	213
 
-Total number of disappearances is 24,978
-(24678 * 1) = 24,678
-+ (150 * 2 ) = 300
-= 24,978
+Total number of disappearances is 29,261
+(28835 * 1) = 28,835
++ (213 * 2 ) = 426
+= 29,261
 
-Total number of distinct people disappeared is 24,828
-24,678 + 150 = 24,828
+Total number of distinct people disappeared is 29,048
+28835 + 213 = 29,048
 */

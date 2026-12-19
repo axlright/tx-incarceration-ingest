@@ -1,5 +1,5 @@
 /*
-Outputs a count of gaps, seen from the row before each gap: a person whose next appearance is more than one month later (missing from one or more following snapshots, then back).
+Outputs a count of gaps, seen from the row before each gap: a person whose next appearance is more than one month later. Matches gaps_seen_from_after.sql, since each gap has one row on each side.
 */
 
 WITH
@@ -8,11 +8,6 @@ WITH
       file_id,
       sid_number,
       update_datetime,
-      LAG(update_datetime)
-        OVER (
-          PARTITION BY sid_number
-          ORDER BY update_datetime
-        ) AS lag_update_datetime,
       LEAD(update_datetime)
         OVER (
           PARTITION BY sid_number
@@ -33,5 +28,5 @@ WHERE
 /*
 Output results
 Row	gaps
-1	1011
+1	1368
 */

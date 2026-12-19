@@ -46,5 +46,5 @@ FROM
 /*
 Output results:
 Row	sids
-1	5
+1	9
 */

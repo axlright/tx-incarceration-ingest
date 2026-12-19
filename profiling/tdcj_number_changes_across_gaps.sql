@@ -46,12 +46,14 @@ ORDER BY
 /*
 Outputs
 Row	months_since_last_seen	tdcj_number_changed	gaps
-1	2	false	574
-2	2	true	25
-3	3	false	196
-4	3	true	53
-5	4	false	76
-6	4	true	39
-7	5	false	26
-8	5	true	22
+1	2	false	681
+2	2	true	31
+3	3	false	273
+4	3	true	70
+5	4	false	113
+6	4	true	65
+7	5	false	48
+8	5	true	44
+9	6	false	19
+10	6	true	24
 */
